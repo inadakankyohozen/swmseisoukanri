@@ -2,139 +2,249 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>新興ウオーターマネージメント工業 中止解除リスト 転記システム</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新興ウオーターマネージメント工業 | 中止解除・作業依頼リスト 転記システム</title>
 <style>
-  * { box-sizing: border-box; }
-  body {
-    font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
-    background: #f4f6f8;
-    margin: 0;
-    padding: 24px;
-    color: #222;
+  :root {
+    --bg: #F4F5F7;
+    --surface: #FFFFFF;
+    --ink: #23303D;
+    --ink-soft: #5B6B7A;
+    --line: #E1E5E9;
+    --line-strong: #C7CED5;
+    --orange: #E8873F;
+    --orange-deep: #C96A28;
+    --orange-tint: #FCEADA;
+    --green: #2F9E68;
+    --green-tint: #E4F6ED;
+    --red: #C0392B;
+    --red-tint: #FBEAE8;
+    --font-ui: "Hiragino Sans", "Yu Gothic Medium", "Noto Sans JP", sans-serif;
+    --font-num: "Yu Gothic", "Hiragino Kaku Gothic ProN", "Noto Sans JP", monospace;
   }
-  h1 { font-size: 20px; margin-bottom: 4px; }
-  p.sub { color: #666; margin-top: 0; margin-bottom: 20px; }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: var(--font-ui);
+    background: var(--bg);
+    background-image:
+      radial-gradient(circle at 100% 0%, rgba(232,135,63,0.06), transparent 45%),
+      radial-gradient(circle at 0% 100%, rgba(35,48,61,0.04), transparent 40%);
+    margin: 0;
+    padding: 0;
+    color: var(--ink);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  header img.logo { height: 34px; display: block; }
+  header .divider { width: 1px; height: 32px; background: var(--line-strong); }
+  header .titles h1 { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: 0.02em; color: var(--ink); }
+  header .titles p { margin: 2px 0 0; font-size: 12px; color: var(--ink-soft); letter-spacing: 0.02em; }
+  header .tag {
+    margin-left: auto; font-size: 11px; color: var(--orange-deep);
+    background: var(--orange-tint); border: 1px solid #F3D3B0;
+    padding: 5px 12px; border-radius: 999px; font-weight: 700;
+    letter-spacing: 0.05em; white-space: nowrap;
+  }
+
+  main { max-width: 900px; margin: 0 auto; padding: 36px 24px 64px; }
+  .lede { color: var(--ink-soft); font-size: 13.5px; line-height: 1.8; margin: 0 0 28px; max-width: 620px; }
 
   #dropzone {
-    border: 3px dashed #9aa5b1;
-    border-radius: 12px;
-    background: #fff;
-    padding: 60px 20px;
+    position: relative;
+    border: 2px dashed var(--line-strong);
+    border-radius: 14px;
+    background: var(--surface);
+    padding: 56px 20px;
     text-align: center;
-    color: #667;
-    font-size: 16px;
-    transition: background 0.2s, border-color 0.2s;
     cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
   }
-  #dropzone.dragover {
-    background: #eaf3ff;
-    border-color: #3b82f6;
-    color: #1d4ed8;
+  #dropzone::before {
+    content: "受付";
+    position: absolute; top: 14px; left: 18px;
+    font-size: 10px; letter-spacing: 0.15em; color: var(--ink-soft);
+    border: 1px solid var(--line-strong); padding: 2px 8px; border-radius: 999px;
   }
+  #dropzone.dragover { border-color: var(--orange); background: var(--orange-tint); }
+  #dropzone .icon {
+    width: 46px; height: 46px; margin: 0 auto 16px; border-radius: 10px;
+    background: var(--orange-tint); display: flex; align-items: center; justify-content: center;
+  }
+  #dropzone .icon svg { width: 22px; height: 22px; stroke: var(--orange-deep); }
+  #dropzone .main-text { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+  #dropzone .sub-text { font-size: 12.5px; color: var(--ink-soft); }
   #fileInput { display: none; }
 
-  #status {
-    margin-top: 16px;
-    font-size: 14px;
-    color: #444;
+  #status { margin-top: 14px; font-size: 13px; color: var(--ink-soft); display: flex; align-items: center; gap: 8px; min-height: 18px; }
+  #status.error { color: var(--red); font-weight: 600; }
+  #status.loading::before {
+    content: ""; width: 13px; height: 13px;
+    border: 2px solid var(--orange-tint); border-top-color: var(--orange);
+    border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0;
   }
-  #status.error { color: #c0392b; font-weight: bold; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
-  #result {
-    display: none;
-    margin-top: 28px;
-    background: #fff;
-    border-radius: 12px;
-    padding: 20px;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  #result { display: none; margin-top: 32px; position: relative; }
+  #result .slip {
+    background: var(--surface); border-radius: 14px; border: 1px solid var(--line);
+    box-shadow: 0 1px 3px rgba(35,48,61,0.06), 0 8px 24px rgba(35,48,61,0.05);
+    overflow: hidden;
   }
-  #result h2 { font-size: 16px; margin-top: 0; }
+  #result .slip-perf {
+    height: 14px;
+    background:
+      radial-gradient(circle 5px at 20px 0px, var(--bg) 99%, transparent 100%) top / 26px 14px repeat-x,
+      var(--surface);
+    border-bottom: 1px dashed var(--line-strong);
+  }
+  #result .slip-body { padding: 26px 28px 28px; }
+  #result h2 { font-size: 14px; font-weight: 700; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+  #result h2::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); display: inline-block; }
+  #result .hint { font-size: 12px; color: var(--ink-soft); margin: 0 0 20px; }
 
-  .date-row { margin-bottom: 16px; }
-  .date-row label { font-weight: bold; margin-right: 8px; }
-  .date-row input { padding: 6px 10px; font-size: 14px; border: 1px solid #ccc; border-radius: 6px; width: 140px; }
+  .date-row { margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+  .date-row label { font-weight: 700; font-size: 12.5px; color: var(--ink-soft); }
+  .date-row input {
+    padding: 8px 12px; font-size: 14px; font-family: var(--font-num);
+    font-variant-numeric: tabular-nums; border: 1px solid var(--line-strong);
+    border-radius: 7px; width: 150px; color: var(--ink);
+  }
+  .date-row input:focus { outline: 2px solid var(--orange); outline-offset: 1px; border-color: var(--orange); }
 
-  table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  th, td { border: 1px solid #ddd; padding: 6px; }
-  th { background: #f0f2f5; white-space: nowrap; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; min-width: 920px; }
+  th, td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 8px; }
+  th:last-child, td:last-child { border-right: none; }
+  tr:last-child td { border-bottom: none; }
+  th { background: #F8F9FA; color: var(--ink-soft); font-weight: 700; font-size: 11.5px; letter-spacing: 0.02em; white-space: nowrap; text-align: left; }
   td input, td textarea {
-    width: 100%;
-    border: 1px solid #e0e0e0;
-    border-radius: 4px;
-    padding: 4px;
-    font-size: 13px;
-    font-family: inherit;
+    width: 100%; border: 1px solid transparent; border-radius: 5px; padding: 5px 6px;
+    font-size: 12.5px; font-family: inherit; background: transparent;
+    transition: border-color 0.15s, background 0.15s;
   }
-  td textarea { resize: vertical; min-height: 32px; }
+  td input:hover, td textarea:hover { background: #FAFBFC; }
+  td input:focus, td textarea:focus { outline: none; border-color: var(--orange); background: #FFFDFB; }
+  td textarea { resize: vertical; min-height: 34px; }
 
-  .actions { margin-top: 20px; display: flex; gap: 12px; }
+  .actions { margin-top: 22px; display: flex; align-items: center; gap: 12px; }
   button {
-    padding: 10px 22px;
-    font-size: 14px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
+    padding: 10px 22px; font-size: 13.5px; font-weight: 700; border: none;
+    border-radius: 8px; cursor: pointer; font-family: inherit;
+    transition: background 0.15s, transform 0.1s;
   }
-  #confirmBtn { background: #2563eb; color: #fff; }
-  #confirmBtn:disabled { background: #9db6e8; cursor: not-allowed; }
-  #cancelBtn { background: #e5e7eb; color: #333; }
-  #removeRow { background: #fee2e2; color: #b91c1c; padding: 4px 8px; font-size: 12px; }
+  button:active { transform: translateY(1px); }
+  #confirmBtn { background: var(--orange); color: #fff; }
+  #confirmBtn:hover { background: var(--orange-deep); }
+  #confirmBtn:disabled { background: #EFC9A1; cursor: not-allowed; }
+  #cancelBtn { background: transparent; color: var(--ink-soft); border: 1px solid var(--line-strong); }
+  #cancelBtn:hover { background: #F3F4F6; }
+  #removeRow { background: var(--red-tint); color: var(--red); padding: 5px 10px; font-size: 11px; font-weight: 700; border-radius: 6px; }
+  #removeRow:hover { background: #F6D8D4; }
 
   #successBox {
-    display: none;
-    margin-top: 20px;
-    background: #ecfdf5;
-    border: 1px solid #10b981;
-    color: #065f46;
-    padding: 16px;
-    border-radius: 8px;
-    font-size: 14px;
+    display: none; margin-top: 24px; background: var(--green-tint);
+    border: 1px solid #B9E4CB; color: #1E6B45; padding: 18px 20px;
+    border-radius: 12px; font-size: 13.5px; align-items: center; gap: 12px;
+  }
+  #successBox .stamp {
+    flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%;
+    border: 2px solid var(--green); color: var(--green);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 900; transform: rotate(-8deg);
+  }
+
+  footer { text-align: center; padding: 20px; font-size: 11px; color: #98A2AC; }
+
+  @media (max-width: 640px) {
+    header { padding: 14px 18px; }
+    main { padding: 24px 14px 48px; }
+    #dropzone { padding: 40px 14px; }
   }
 </style>
 </head>
 <body>
 
-<h1>新興ウオーターマネージメント工業 中止解除・作業依頼リスト 転記システム</h1>
-<p class="sub">FAX/PDFをドラッグ＆ドロップすると、内容を読み取って確認画面を表示します。内容を確認・修正のうえ「スプレッドシートへ反映」を押してください。</p>
-
-<div id="dropzone">
-  ここにPDFをドラッグ＆ドロップ<br>（またはクリックしてファイルを選択）
-  <input type="file" id="fileInput" accept="application/pdf">
-</div>
-
-<div id="status"></div>
-
-<div id="result">
-  <h2>読み取り結果の確認・修正</h2>
-  <div class="date-row">
-    <label>対象日:</label>
-    <input type="text" id="dateInput" placeholder="例: 2026/7/22">
+<header>
+  <img class="logo" src="logo.png" alt="株式会社新興ウオーターマネージメント工業">
+  <div class="divider"></div>
+  <div class="titles">
+    <h1>中止解除・作業依頼リスト 転記システム</h1>
+    <p>FAX受信PDF → 自動読み取り → スプレッドシート反映</p>
   </div>
-  <table id="rowsTable">
-    <thead>
-      <tr>
-        <th>No</th>
-        <th>加入者番号</th>
-        <th>区域番号</th>
-        <th>回り順</th>
-        <th>名称</th>
-        <th>住所</th>
-        <th>収集サイクル</th>
-        <th>前回作業日</th>
-        <th>内容</th>
-        <th>担当</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody id="rowsBody"></tbody>
-  </table>
-  <div class="actions">
-    <button id="confirmBtn">スプレッドシートへ反映</button>
-    <button id="cancelBtn">キャンセル</button>
-  </div>
-</div>
+  <div class="tag">社内業務ツール</div>
+</header>
 
-<div id="successBox"></div>
+<main>
+  <p class="lede">メールで届いたPDFをそのままドラッグ＆ドロップしてください。AIが表の内容を読み取り、確認画面を表示します。内容を確認・修正のうえ反映すると、スプレッドシートに追記されます。</p>
+
+  <div id="dropzone">
+    <div class="icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
+    </div>
+    <div class="main-text">ここにPDFをドラッグ＆ドロップ</div>
+    <div class="sub-text">またはクリックしてファイルを選択</div>
+    <input type="file" id="fileInput" accept="application/pdf">
+  </div>
+
+  <div id="status"></div>
+
+  <div id="result">
+    <div class="slip">
+      <div class="slip-perf"></div>
+      <div class="slip-body">
+        <h2>読み取り結果の確認・修正</h2>
+        <p class="hint">誤読があれば直接書き換えてください。不要な行は右端の「削除」で除外できます。</p>
+
+        <div class="date-row">
+          <label>対象日</label>
+          <input type="text" id="dateInput" placeholder="例: 2026/7/22">
+        </div>
+
+        <div class="table-wrap">
+          <table id="rowsTable">
+            <thead>
+              <tr>
+                <th>加入者番号</th>
+                <th>区域番号</th>
+                <th>回り順</th>
+                <th>名称</th>
+                <th>住所</th>
+                <th>収集サイクル</th>
+                <th>前回作業日</th>
+                <th>内容</th>
+                <th>担当</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="rowsBody"></tbody>
+          </table>
+        </div>
+
+        <div class="actions">
+          <button id="confirmBtn">スプレッドシートへ反映</button>
+          <button id="cancelBtn">キャンセル</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="successBox">
+    <div class="stamp">済</div>
+    <div id="successText"></div>
+  </div>
+</main>
+
+<footer>株式会社新興ウオーターマネージメント工業 &nbsp;/&nbsp; 社内転記システム</footer>
 
 <script>
 // ▼▼▼ GAS Web AppのURLをここに設定してください（デプロイ後に取得） ▼▼▼
@@ -147,6 +257,7 @@ const resultEl = document.getElementById('result');
 const rowsBody = document.getElementById('rowsBody');
 const dateInput = document.getElementById('dateInput');
 const successBox = document.getElementById('successBox');
+const successText = document.getElementById('successText');
 
 let currentPdfBase64 = null;
 let currentFileName = null;
@@ -165,13 +276,13 @@ fileInput.addEventListener('change', (e) => {
 
 function handleFile(file) {
   if (file.type !== 'application/pdf') {
-    showStatus('PDFファイルを選択してください。', true);
+    showStatus('PDFファイルを選択してください。', 'error');
     return;
   }
   currentFileName = file.name;
   resultEl.style.display = 'none';
   successBox.style.display = 'none';
-  showStatus('読み込み中です…（AIが表を読み取っています。数秒〜十数秒かかります）', false);
+  showStatus('読み込み中です…（AIが表を読み取っています。数秒〜十数秒かかります）', 'loading');
 
   const reader = new FileReader();
   reader.onload = () => {
@@ -181,10 +292,10 @@ function handleFile(file) {
       .then((res) => {
         if (!res.ok) throw new Error(res.error || '抽出に失敗しました');
         renderResult(res.data);
-        showStatus('読み取りが完了しました。内容を確認してください。', false);
+        showStatus('読み取りが完了しました。内容を確認してください。', '');
       })
       .catch((err) => {
-        showStatus('エラー: ' + err.message, true);
+        showStatus('エラー: ' + err.message, 'error');
       });
   };
   reader.readAsDataURL(file);
@@ -193,7 +304,7 @@ function handleFile(file) {
 function callGas(payload) {
   return fetch(GAS_WEB_APP_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // CORSプリフライト回避のためtext/plainで送信
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(payload)
   }).then((r) => r.json());
 }
@@ -243,7 +354,7 @@ document.getElementById('confirmBtn').addEventListener('click', () => {
   }).filter((row) => Object.values(row).some((v) => v !== ''));
 
   if (rows.length === 0) {
-    showStatus('反映する行がありません。', true);
+    showStatus('反映する行がありません。', 'error');
     return;
   }
 
@@ -262,25 +373,27 @@ document.getElementById('confirmBtn').addEventListener('click', () => {
     btn.textContent = 'スプレッドシートへ反映';
     if (!res.ok) throw new Error(res.error || '反映に失敗しました');
     resultEl.style.display = 'none';
-    successBox.style.display = 'block';
-    successBox.textContent = '✅ スプレッドシートへ反映しました（' + rows.length + '件）。続けて次のPDFをドラッグ&ドロップできます。';
+    successBox.style.display = 'flex';
+    successText.textContent = 'スプレッドシートへ反映しました（' + rows.length + '件）。続けて次のPDFをドラッグ&ドロップできます。';
     statusEl.textContent = '';
+    statusEl.className = '';
   }).catch((err) => {
     btn.disabled = false;
     btn.textContent = 'スプレッドシートへ反映';
-    showStatus('エラー: ' + err.message, true);
+    showStatus('エラー: ' + err.message, 'error');
   });
 });
 
 document.getElementById('cancelBtn').addEventListener('click', () => {
   resultEl.style.display = 'none';
   statusEl.textContent = '';
+  statusEl.className = '';
   fileInput.value = '';
 });
 
-function showStatus(msg, isError) {
+function showStatus(msg, cls) {
   statusEl.textContent = msg;
-  statusEl.className = isError ? 'error' : '';
+  statusEl.className = cls || '';
 }
 </script>
 </body>
