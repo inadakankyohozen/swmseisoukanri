@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>新興ウオーターマネージメント工業 中止解除リスト 転記システム</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
+    background: #f4f6f8;
+    margin: 0;
+    padding: 24px;
+    color: #222;
+  }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  p.sub { color: #666; margin-top: 0; margin-bottom: 20px; }
+
+  #dropzone {
+    border: 3px dashed #9aa5b1;
+    border-radius: 12px;
+    background: #fff;
+    padding: 60px 20px;
+    text-align: center;
+    color: #667;
+    font-size: 16px;
+    transition: background 0.2s, border-color 0.2s;
+    cursor: pointer;
+  }
+  #dropzone.dragover {
+    background: #eaf3ff;
+    border-color: #3b82f6;
+    color: #1d4ed8;
+  }
+  #fileInput { display: none; }
+
+  #status {
+    margin-top: 16px;
+    font-size: 14px;
+    color: #444;
+  }
+  #status.error { color: #c0392b; font-weight: bold; }
+
+  #result {
+    display: none;
+    margin-top: 28px;
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+  #result h2 { font-size: 16px; margin-top: 0; }
+
+  .date-row { margin-bottom: 16px; }
+  .date-row label { font-weight: bold; margin-right: 8px; }
+  .date-row input { padding: 6px 10px; font-size: 14px; border: 1px solid #ccc; border-radius: 6px; width: 140px; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border: 1px solid #ddd; padding: 6px; }
+  th { background: #f0f2f5; white-space: nowrap; }
+  td input, td textarea {
+    width: 100%;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 4px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  td textarea { resize: vertical; min-height: 32px; }
+
+  .actions { margin-top: 20px; display: flex; gap: 12px; }
+  button {
+    padding: 10px 22px;
+    font-size: 14px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  #confirmBtn { background: #2563eb; color: #fff; }
+  #confirmBtn:disabled { background: #9db6e8; cursor: not-allowed; }
+  #cancelBtn { background: #e5e7eb; color: #333; }
+  #removeRow { background: #fee2e2; color: #b91c1c; padding: 4px 8px; font-size: 12px; }
+
+  #successBox {
+    display: none;
+    margin-top: 20px;
+    background: #ecfdf5;
+    border: 1px solid #10b981;
+    color: #065f46;
+    padding: 16px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<h1>新興ウオーターマネージメント工業 中止解除・作業依頼リスト 転記システム</h1>
+<p class="sub">FAX/PDFをドラッグ＆ドロップすると、内容を読み取って確認画面を表示します。内容を確認・修正のうえ「スプレッドシートへ反映」を押してください。</p>
+
+<div id="dropzone">
+  ここにPDFをドラッグ＆ドロップ<br>（またはクリックしてファイルを選択）
+  <input type="file" id="fileInput" accept="application/pdf">
+</div>
+
+<div id="status"></div>
+
+<div id="result">
+  <h2>読み取り結果の確認・修正</h2>
+  <div class="date-row">
+    <label>対象日:</label>
+    <input type="text" id="dateInput" placeholder="例: 2026/7/22">
+  </div>
+  <table id="rowsTable">
+    <thead>
+      <tr>
+        <th>No</th>
+        <th>加入者番号</th>
+        <th>区域番号</th>
+        <th>回り順</th>
+        <th>名称</th>
+        <th>住所</th>
+        <th>収集サイクル</th>
+        <th>前回作業日</th>
+        <th>内容</th>
+        <th>担当</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="rowsBody"></tbody>
+  </table>
+  <div class="actions">
+    <button id="confirmBtn">スプレッドシートへ反映</button>
+    <button id="cancelBtn">キャンセル</button>
+  </div>
+</div>
+
+<div id="successBox"></div>
+
+<script>
+// ▼▼▼ GAS Web AppのURLをここに設定してください（デプロイ後に取得） ▼▼▼
+const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzVwfoh6gGIo4RzcmT3muQag1C63-_Ak0OpPk-61ITggP3lfSHW9cWVQF6YKGooCKi0/exec';
+
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const statusEl = document.getElementById('status');
+const resultEl = document.getElementById('result');
+const rowsBody = document.getElementById('rowsBody');
+const dateInput = document.getElementById('dateInput');
+const successBox = document.getElementById('successBox');
+
+let currentPdfBase64 = null;
+let currentFileName = null;
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files.length) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  if (file.type !== 'application/pdf') {
+    showStatus('PDFファイルを選択してください。', true);
+    return;
+  }
+  currentFileName = file.name;
+  resultEl.style.display = 'none';
+  successBox.style.display = 'none';
+  showStatus('読み込み中です…（AIが表を読み取っています。数秒〜十数秒かかります）', false);
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const base64 = reader.result.split(',')[1];
+    currentPdfBase64 = base64;
+    callGas({ action: 'extract', pdfBase64: base64, mimeType: 'application/pdf' })
+      .then((res) => {
+        if (!res.ok) throw new Error(res.error || '抽出に失敗しました');
+        renderResult(res.data);
+        showStatus('読み取りが完了しました。内容を確認してください。', false);
+      })
+      .catch((err) => {
+        showStatus('エラー: ' + err.message, true);
+      });
+  };
+  reader.readAsDataURL(file);
+}
+
+function callGas(payload) {
+  return fetch(GAS_WEB_APP_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // CORSプリフライト回避のためtext/plainで送信
+    body: JSON.stringify(payload)
+  }).then((r) => r.json());
+}
+
+function renderResult(data) {
+  dateInput.value = data.date || '';
+  rowsBody.innerHTML = '';
+  (data.rows || []).forEach((row) => addRow(row));
+  resultEl.style.display = 'block';
+}
+
+function addRow(row) {
+  row = row || {};
+  const tr = document.createElement('tr');
+  const fields = ['member_no', 'area_no', 'order', 'name', 'address', 'cycle', 'last_date', 'content', 'staff'];
+  fields.forEach((f) => {
+    const td = document.createElement('td');
+    if (f === 'content' || f === 'address') {
+      const ta = document.createElement('textarea');
+      ta.dataset.field = f;
+      ta.value = row[f] || '';
+      td.appendChild(ta);
+    } else {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.dataset.field = f;
+      input.value = row[f] || '';
+      td.appendChild(input);
+    }
+    tr.appendChild(td);
+  });
+  const tdBtn = document.createElement('td');
+  const delBtn = document.createElement('button');
+  delBtn.id = 'removeRow';
+  delBtn.textContent = '削除';
+  delBtn.onclick = () => tr.remove();
+  tdBtn.appendChild(delBtn);
+  tr.appendChild(tdBtn);
+  rowsBody.appendChild(tr);
+}
+
+document.getElementById('confirmBtn').addEventListener('click', () => {
+  const rows = Array.from(rowsBody.querySelectorAll('tr')).map((tr) => {
+    const row = {};
+    tr.querySelectorAll('[data-field]').forEach((el) => { row[el.dataset.field] = el.value.trim(); });
+    return row;
+  }).filter((row) => Object.values(row).some((v) => v !== ''));
+
+  if (rows.length === 0) {
+    showStatus('反映する行がありません。', true);
+    return;
+  }
+
+  const btn = document.getElementById('confirmBtn');
+  btn.disabled = true;
+  btn.textContent = '反映中…';
+
+  callGas({
+    action: 'confirm',
+    date: dateInput.value.trim(),
+    rows: rows,
+    pdfBase64: currentPdfBase64,
+    fileName: currentFileName
+  }).then((res) => {
+    btn.disabled = false;
+    btn.textContent = 'スプレッドシートへ反映';
+    if (!res.ok) throw new Error(res.error || '反映に失敗しました');
+    resultEl.style.display = 'none';
+    successBox.style.display = 'block';
+    successBox.textContent = '✅ スプレッドシートへ反映しました（' + rows.length + '件）。続けて次のPDFをドラッグ&ドロップできます。';
+    statusEl.textContent = '';
+  }).catch((err) => {
+    btn.disabled = false;
+    btn.textContent = 'スプレッドシートへ反映';
+    showStatus('エラー: ' + err.message, true);
+  });
+});
+
+document.getElementById('cancelBtn').addEventListener('click', () => {
+  resultEl.style.display = 'none';
+  statusEl.textContent = '';
+  fileInput.value = '';
+});
+
+function showStatus(msg, isError) {
+  statusEl.textContent = msg;
+  statusEl.className = isError ? 'error' : '';
+}
+</script>
+</body>
+</html>
